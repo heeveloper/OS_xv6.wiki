@@ -5,23 +5,23 @@
 
 ## Table of Contents
 
-1. [Original xv6](#1. Original xv6) <br>
-  1.1. [System routine](#1.1. System routine) <br>
-  1.2. [Scheduler](#1.2. Scheduler)
-2. [MLFQ and Stride scheduling](#2. MLFQ and Strid scheduling) <br>
-  2.1. [Overall flowchart](#2.1. Overall flowchart) <br>
-  2.2. [Stride scheduling](#2.3. Stride scheduling) <br>
-  2.3. [MLFQ scheduling](#2.2. MLFQ scheduling) <br>
-3. [Data structure](#3. Data structure) <br>
-  3.1. [Process structure](#3.1. proc structure) <br>
-  3.2. [Process create](#Allocproc) <br>
-  3.3. [Process termination](#Exit) <br>
-  3.4. [Time quantum](#Time quantum) <br>
-4. [Syscalls](#Syscalls) <br>
-  4.1. [yield](#yield) <br>
-  4.2. [getlev](#getlev) <br>
-  4.3. [set_cpu_share](#set_cpu_share) <br>
-5. [Results](#Results) <br>
+1. Original xv6 <br>
+  1.1. System routine <br>
+  1.2. Scheduler
+2. MLFQ and Stride scheduling <br>
+  2.1. Overall flowchart <br>
+  2.2. Stride scheduling <br>
+  2.3. MLFQ scheduling <br>
+3. Data structure <br>
+  3.1. Process structure <br>
+  3.2. Process create <br>
+  3.3. Process termination <br>
+  3.4. Time quantum <br>
+4. Syscalls <br>
+  4.1. yield <br>
+  4.2. getlev <br>
+  4.3. set_cpu_share <br>
+5. Results <br>
   
 <br>
 
@@ -36,7 +36,7 @@
 Modern operating systems support running processes more than the number of processors simultaneously. **CPU virtualization** is to provide each process with the illusion that it has its own CPU. A common approach to achieve CPU virtualization is by multiplexing (time- sharing) the processes onto the hardware processors. <br>
 Xv6 implements multiplexing by using the standard mechanism of **context switching**.
 
-> ![image](/uploads/9b98db411449c12d3870c9b44af64aa7/image.png)
+> ![](https://hconnect.hanyang.ac.kr/2018_ELE3021_12783/2018_ELE3021_2012004203/uploads/9b98db411449c12d3870c9b44af64aa7/image.png)
 
 > In fact, when context switching occurs, there are two `swtch` between the user processes and the scheduler process.
 
@@ -47,27 +47,27 @@ Thus, the overall system routine of xv6 by these mechanism is as follows.
 
 > 1. First in `main.c`, setup required for memory allocator to work.
 > ~~~c
-int
-main(void)
-{
-      // setup functions are called.
-      kinit1(end, P2V(4*1024*1024)); // phys page allocator
-      kvmalloc();      // kernel page table
-      ...
-      userinit();      // first user process
-      mpmain();        // finish this processor's setup
-}
+>int
+>main(void)
+>{
+>      // setup functions are called.
+>      kinit1(end, P2V(4*1024*1024)); // phys page allocator
+>      kvmalloc();      // kernel page table
+>      ...
+>      userinit();      // first user process
+>      mpmain();        // finish this processor's setup
+>}
 > ~~~
 
 > 2. After setup done, in `mpmain`, start the first process by calling `scheduler`
 > ~~~c
-// Common CPU setup code.
-static void
-mpmain(void)
-{
-      ...
-      scheduler();     // start running processes
-}
+>// Common CPU setup code.
+>static void
+>mpmain(void)
+>{
+>      ...
+>      scheduler();     // start running processes
+>}
 > ~~~
 
 > 3. In `scheduler`, the next process is selected and context switching to the selected process from the scheduler process occurs using the `swtch` function. I'll cover it in detail later.
@@ -75,57 +75,57 @@ mpmain(void)
 
 > 5. Timer interrupt occurs periodically.
 > ~~~c
-void                   
-lapicinit(void)
-{
-          ...
-          // The timer repeatedly counts down at bus frequency
-          // from lapic[TICR] and then issues an interrupt.
-          // If xv6 cared more about precise timekeeping,
-          // TICR would be calibrated using an external time source.                              
-          lapicw(TDCR,X1);                                                                       
-          lapicw(TIMER, PERIODIC | (T_IRQ0 + IRQ_TIMER));
-          lapicw(TICR, 10000000);   // 10ms
-          ...
-}
+>void                   
+>lapicinit(void)
+>{
+>          ...
+>          // The timer repeatedly counts down at bus frequency
+>          // from lapic[TICR] and then issues an interrupt.
+>          // If xv6 cared more about precise timekeeping,
+>          // TICR would be calibrated using an external time source.                              
+>          lapicw(TDCR,X1);                                                                       
+>          lapicw(TIMER, PERIODIC | (T_IRQ0 + IRQ_TIMER));
+>          lapicw(TICR, 10000000);   // 10ms
+>          ...
+>}
 > ~~~
 
 > 6. In `trap.c`, `yield` is called, which causes switching to the scheduler from the running process.
 > ~~~c
-void
-trap(struct trapframe *tf){
-          ...
-          switch(tf->trapno){
-            case T_IRQ0 + IRQ_TIMER:
-              if(cpuid() == 0){
-                acquire(&tickslock);
-                ticks++;
-                wakeup(&ticks);
-                release(&tickslock);
-              }
-            lapiceoi();
-            break;
-            }
-            ...
-          }
-          // Force process to give up CPU on clock tick.
-          // If interrupts were on while locks held, would need to check nlock.
-          if(myproc() && myproc()->state == RUNNING &&
-             tf->trapno == T_IRQ0+IRQ_TIMER)
-            yield();
-          ...
-}
+>void
+>trap(struct trapframe *tf){
+>          ...
+>          switch(tf->trapno){
+>            case T_IRQ0 + IRQ_TIMER:
+>              if(cpuid() == 0){
+>                acquire(&tickslock);
+>                ticks++;
+>                wakeup(&ticks);
+>                release(&tickslock);
+>              }
+>            lapiceoi();
+>            break;
+>            }
+>            ...
+>          }
+>          // Force process to give up CPU on clock tick.
+>          // If interrupts were on while locks held, would need to check nlock.
+>          if(myproc() && myproc()->state == RUNNING &&
+>             tf->trapno == T_IRQ0+IRQ_TIMER)
+>            yield();
+>          ...
+>}
 > ~~~
 > ~~~c
-// Give up the CPU for one scheduling round.                                              
-void
-yield(void)
-{   
-          acquire(&ptable.lock);  //DOC: yieldlock
-          myproc()->state = RUNNABLE;
-          sched();
-          release(&ptable.lock);
-}
+>// Give up the CPU for one scheduling round.                                              
+>void
+>yield(void)
+>{   
+>          acquire(&ptable.lock);  //DOC: yieldlock
+>          myproc()->state = RUNNABLE;
+>          sched();
+>          release(&ptable.lock);
+>}
 > ~~~
 > 7. Repeat from step 3 again.
 
@@ -157,7 +157,7 @@ Thus, this part and its related data structure should be modified to implements 
 Total stride processes are able to get at most 80% of CPU time. The rest 20% of CPU time should run for the MLFQ scheduling which is the default scheduling in this project. <br>
 <span style="color:red">`This can be implemented by taking the entire scheduling policy as Stride scheduling and allocating its 20% share to the MLFQ process set.`</span> This is the way that real commercial virtual machines run on the local OS.
 
-![image](/uploads/3af91e9ff590cdecd11546e281b47820/image.png)
+![](https://hconnect.hanyang.ac.kr/2018_ELE3021_12783/2018_ELE3021_2012004203/uploads/3af91e9ff590cdecd11546e281b47820/image.png)
 
 ### 2.2. Stride scheduling
 There is a **object(`procs` in [3.1. Stride structure](### 3.1. Stride structure))**, which means a process or MLFQ structure. The whole scheduler is based on Stride scheduling which selects next object that has the smallest pass value among other objects. If the object is a process, just context switch occurs between this and scheduler process. And if the object is the MLFQ structure, there is one more scheduling in MLFQ. After one of these cases done, the object's pass value increments by its stride value.
@@ -467,7 +467,7 @@ In MLFQ scheduling, even though you call `yield` in the middle, all processes ar
 And in Stride scheduling, the running process is selected depends on its inquired share. 
 The process requesting a 40% share is about four times more frequently selected and executed than the process requesting a 10% share in the scheduler.
 
-> ![image](/uploads/f056b77b79e7247d2832e0036a9f350d/image.png)
+> ![](https://hconnect.hanyang.ac.kr/2018_ELE3021_12783/2018_ELE3021_2012004203/uploads/f056b77b79e7247d2832e0036a9f350d/image.png)
 
 <br>
 <br>
